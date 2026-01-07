@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Pixel Tank: Tactical - Visual Update</title>
+    <style>
+        body {
+            background-color: #080808;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            color: #00ff08;
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+            user-select: none;
+        }
+        
+        /* CRT Scanline Effect */
+        body::after {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 200;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        canvas {
+            background-color: #121212;
+            border: 4px solid #333;
+            box-shadow: 0 0 30px rgba(0,0,0,0.8);
+            display: none;
+            cursor: crosshair;
+        }
+        
+        #ui {
+            width: 800px;
+            display: none;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-bottom: 10px;
+            position: relative;
+            z-index: 10;
+        }
+        .health-bar {
+            width: 200px;
+            height: 14px;
+            border: 2px solid #444;
+            background-color: #000;
+            margin-top: 5px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+        .fill { 
+            height: 100%; 
+            transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: inset 0 0 5px rgba(255,255,255,0.3);
+        }
+        
+        .center-display {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #score-board {
+            text-align: center;
+            font-size: 1.2em;
+            font-weight: bold;
+            border: 1px solid #444;
+            padding: 4px 20px;
+            background: rgba(0,0,0,0.8);
+            margin-bottom: 5px;
+            letter-spacing: 2px;
+        }
+
+        #timer-display {
+            font-size: 2.2em;
+            font-weight: bold;
+            color: #ccc;
+            text-shadow: 0 0 10px rgba(255,255,255,0.3);
+        }
+        .timer-warning { color: #ff3333 !important; text-shadow: 0 0 15px #ff0000 !important; animation: pulse 1s infinite; }
+
+        @keyframes pulse { 0% {opacity: 1;} 50% {opacity: 0.5;} 100% {opacity: 1;} }
+
+        .menu-screen {
+            position: absolute;
+            background: rgba(10, 10, 10, 0.98);
+            border: 2px solid #00ff00;
+            padding: 30px;
+            text-align: center;
+            z-index: 100;
+            box-shadow: 0 0 60px rgba(0, 255, 0, 0.15);
+            border-radius: 4px;
+        }
+
+        #startMenu {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 750px;
+        }
+
+        h1 { margin: 0 0 20px 0; text-shadow: 0 0 15px #00ff00; letter-spacing: 4px; font-size: 28px; }
+        h3 { border-bottom: 1px solid #333; padding-bottom: 5px; width: 100%; margin-bottom: 15px; color: #888; font-size: 14px;}
+
+        .selection-container {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+        .player-col { display: flex; flex-direction: column; align-items: center; width: 45%; }
+        .color-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .color-btn {
+            width: 30px; height: 30px;
+            border: 2px solid #333;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .color-btn:hover { transform: scale(1.2); box-shadow: 0 0 10px currentColor; }
+        .color-btn.selected { border: 2px solid #fff; box-shadow: 0 0 15px #fff; transform: scale(1.1); }
+
+        select {
+            background: #000;
+            color: #0f0;
+            border: 1px solid #333;
+            padding: 8px;
+            font-family: inherit;
+            width: 100%;
+            cursor: pointer;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        select:hover { border-color: #0f0; }
+
+        .map-container {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 25px;
+        }
+        .map-btn {
+            padding: 12px;
+            border: 1px solid #333;
+            background: #111;
+            color: #666;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+        .map-btn:hover { border-color: #666; color: #aaa; background: #1a1a1a; }
+        .map-btn.active-map { border-color: #00ff00; color: #00ff00; background: #002200; box-shadow: 0 0 10px rgba(0,255,0,0.2); }
+
+        #gameOverScreen { display: none; }
+
+        button.main-action {
+            padding: 15px 50px;
+            background: #000;
+            color: #11ff00;
+            border: 2px solid #15ff00;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 20px;
+            font-weight: bold;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        button.main-action:hover { background: #11ff00; color: #000; box-shadow: 0 0 25px #00ff00; }
+        
+        .stat-bar { color: #fff; font-size: 14px; text-shadow: 0 0 5px currentColor; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="startMenu" class="menu-screen">
+        <h1>BATTLE CONFIGURATION V6.2</h1>
+        
+        <div class="selection-container">
+            <div class="player-col">
+                <h3>PLAYER 1</h3>
+                <div id="p1-grid" class="color-grid"></div>
+                <select id="p1-type">
+                    <option value="T-34">T-34 (BALANCED)</option>
+                    <option value="Leopard 2A7">Leopard 2A7 (HEAVY)</option>
+                    <option value="AMX-13">AMX-13 (SCOUT)</option>
+                    <option value="Stermtiger">Stermtiger (SNIPER)</option>
+                    <option value="T-100">T-100 (BRAWLER)</option>
+                    <option value="Strv 103">Strv 103 (SUPPRESSOR)</option>
+                    <option value="Archer">Archer (ARTILLERY)</option>
+                </select>
+            </div>
+            <div class="player-col">
+                <h3>PLAYER 2</h3>
+                <div id="p2-grid" class="color-grid"></div>
+                <select id="p2-type">
+                    <option value="T-34">T-34 (BALANCED)</option>
+                    <option value="Leopard 2A7">Leopard 2A7 (HEAVY)</option>
+                    <option value="AMX-13">AMX-13 (SCOUT)</option>
+                    <option value="Stermtiger">Stermtiger (SNIPER)</option>
+                    <option value="T-100">T-100 (BRAWLER)</option>
+                    <option value="Strv 103">Strv 103 (SUPPRESSOR)</option>
+                    <option value="Archer">Archer (ARTILLERY)</option>
+                </select>
+            </div>
+        </div>
+
+        <h3>OPERATIONAL THEATRE</h3>
+        <div class="map-container" id="map-select"></div>
+
+        <button class="main-action" onclick="startGame()">ENGAGE</button>
+    </div>
+
+    <div id="ui">
+        <div>
+            <div class="stat-bar" id="p1-label" style="color:#fff">P1</div>
+            <div class="health-bar"><div id="p1-fill" class="fill"></div></div>
+        </div>
+        
+        <div class="center-display">
+            <div id="score-board">SCORE: <span id="p1-score">0</span> - <span id="p2-score">0</span></div>
+            <div id="timer-display">60</div>
+        </div>
+
+        <div style="text-align: right;">
+            <div class="stat-bar" id="p2-label" style="color:#fff">P2</div>
+            <div class="health-bar"><div id="p2-fill" class="fill"></div></div>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+    <div id="gameOverScreen" class="menu-screen">
+        <h1 id="winnerText">SYSTEM OVERRIDE</h1>
+        <button class="main-action" onclick="resetGame()">NEXT ROUND</button>
+        <br><br>
+        <button onclick="location.reload()" style="background:transparent; border:none; color: #666; cursor:pointer; font-size: 12px;">&lt; ABORT TO MENU</button>
+    </div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const ROUND_DURATION = 60;
+    const PALETTE = ["#e63946", "#457b9d", "#2a9d8f", "#e9c46a", "#9b5de5", "#00bbf9", "#fb8500", "#f1faee"];
+
+    const MAPS = [
+        { name: "CARGO BAY", walls: [{x: 200, y: 150, w: 40, h: 280}, {x: 560, y: 150, w: 40, h: 280}, {x: 340, y: 280, w: 120, h: 40}], bushes: [] },
+        { name: "THE CROSS", walls: [{x: 380, y: 100, w: 40, h: 400}, {x: 200, y: 280, w: 400, h: 40}, {x: 50, y: 50, w: 60, h: 60}, {x: 690, y: 490, w: 60, h: 60}], bushes: [{x: 120, y: 120, w: 100, h: 100}, {x: 580, y: 380, w: 100, h: 100}, {x: 580, y: 120, w: 100, h: 100}, {x: 120, y: 380, w: 100, h: 100}] },
+        { name: "PILLARS", walls: [{x: 180, y: 180, w: 60, h: 60}, {x: 560, y: 180, w: 60, h: 60}, {x: 180, y: 360, w: 60, h: 60}, {x: 560, y: 360, w: 60, h: 60}], bushes: [{x: 300, y: 220, w: 200, h: 160}, {x: 50, y: 250, w: 80, h: 100}, {x: 670, y: 250, w: 80, h: 100}] },
+        { name: "THE CAGE", walls: [{x: 100, y: 100, w: 600, h: 20}, {x: 100, y: 480, w: 600, h: 20}, {x: 380, y: 200, w: 40, h: 200}, {x: 100, y: 100, w: 20, h: 100}, {x: 680, y: 380, w: 20, h: 100}], bushes: [{x: 140, y: 140, w: 80, h: 80}, {x: 580, y: 380, w: 80, h: 80}] },
+        { name: "FORTRESS", walls: [{x: 150, y: 0, w: 20, h: 200}, {x: 630, y: 400, w: 20, h: 200}, {x: 0, y: 250, w: 100, h: 20}, {x: 700, y: 330, w: 100, h: 20}, {x: 350, y: 250, w: 100, h: 100}], bushes: [{x: 300, y: 100, w: 200, h: 50}, {x: 300, y: 450, w: 200, h: 50}] },
+        { name: "LABYRINTH", walls: [{x: 200, y: 100, w: 20, h: 300}, {x: 400, y: 200, w: 20, h: 300}, {x: 600, y: 100, w: 20, h: 300}, {x: 200, y: 100, w: 420, h: 20}, {x: 200, y: 500, w: 420, h: 20}], bushes: [{x: 50, y: 50, w: 100, h: 500}, {x: 650, y: 50, w: 100, h: 500}] }
+    ];
+
+    let gameRunning = false, isGameOver = false;
+    let p1Color = PALETTE[0], p2Color = PALETTE[1], selectedMapIndex = 0;
+    let currentWalls = [], currentBushes = [], scores = { p1: 0, p2: 0 }, timeLeft = ROUND_DURATION, timerInterval = null;
+    let bullets = [], particles = [], tracks = [], tank1, tank2;
+    let shakeAmount = 0;
+
+    class Tank {
+        constructor(x, y, color, controls, type) {
+            this.startX = x; this.startY = y;
+            this.color = color; this.controls = controls;
+            this.type = type;
+            this.reset();
+        }
+
+        reset() {
+            this.x = this.startX; this.y = this.startY;
+            this.vx = 0; this.vy = 0;
+            this.angle = this.startX < 400 ? 0 : Math.PI;
+            this.lastShotTime = 0;
+            this.shootFlash = 0;
+            this.recoil = 0;
+            this.inBush = false;
+            
+            this.accel = 0.2;
+            this.friction = 0.92;
+            this.turnSpeed = 0.06;
+            
+            switch(this.type) {
+                case "Leopard 2A7": // Heavy MBT
+                    this.maxHealth = 180; this.maxSpeed = 2.0; this.turnSpeed = 0.035; this.bulletSpd = 12; this.cooldown = 700; this.accel=0.1;
+                    break;
+                case "AMX-13": // Scout
+                    this.maxHealth = 70; this.maxSpeed = 5.0; this.turnSpeed = 0.12; this.bulletSpd = 7; this.cooldown = 250; this.accel=0.3;
+                    break;
+                case "Stermtiger": // Siege
+                    this.maxHealth = 90; this.maxSpeed = 2.5; this.turnSpeed = 0.04; this.bulletSpd = 18; this.cooldown = 1300;
+                    break;
+                case "T-100": // Brawler (Twin Barrel)
+                    this.maxHealth = 130; this.maxSpeed = 3.0; this.turnSpeed = 0.07; this.bulletSpd = 9; this.cooldown = 800;
+                    break;
+                case "Strv 103": // Wedge
+                    this.maxHealth = 100; this.maxSpeed = 3.5; this.turnSpeed = 0.09; this.bulletSpd = 10; this.cooldown = 160;
+                    break;
+                case "Archer": // Arty
+                    this.maxHealth = 80; this.maxSpeed = 2.4; this.turnSpeed = 0.05; this.bulletSpd = 6; this.cooldown = 1500;
+                    break;
+                default: // T-34
+                    this.maxHealth = 110; this.maxSpeed = 3.5; this.turnSpeed = 0.06; this.bulletSpd = 8; this.cooldown = 450;
+            }
+            this.health = this.maxHealth;
+        }
+
+        update() {
+            let moving = false;
+            if (keys[this.controls.left]) this.angle -= this.turnSpeed;
+            if (keys[this.controls.right]) this.angle += this.turnSpeed;
+
+            if (keys[this.controls.up]) {
+                this.vx += Math.cos(this.angle) * this.accel;
+                this.vy += Math.sin(this.angle) * this.accel;
+                moving = true;
+            } else if (keys[this.controls.down]) {
+                this.vx -= Math.cos(this.angle) * (this.accel * 0.5);
+                this.vy -= Math.sin(this.angle) * (this.accel * 0.5);
+                moving = true;
+            }
+
+            if (keys[this.controls.ability]) {
+                this.vx *= 1.05; this.vy *= 1.05;
+                createParticle(this.x - Math.cos(this.angle)*20, this.y - Math.sin(this.angle)*20, 2, this.angle + Math.PI, "#555", "smoke");
+            }
+
+            this.vx *= this.friction;
+            this.vy *= this.friction;
+
+            const currentSpeed = Math.hypot(this.vx, this.vy);
+            if(currentSpeed > this.maxSpeed) {
+                const scale = this.maxSpeed / currentSpeed;
+                this.vx *= scale; this.vy *= scale;
+            }
+
+            const nextX = this.x + this.vx;
+            const nextY = this.y + this.vy;
+            
+            let hitWall = false;
+            for (let w of currentWalls) {
+                if (nextX > w.x - 15 && nextX < w.x + w.w + 15 && nextY > w.y - 15 && nextY < w.y + w.h + 15) {
+                    this.vx *= -0.5; this.vy *= -0.5;
+                    hitWall = true;
+                    createExplosion(this.x + Math.cos(this.angle)*15, this.y + Math.sin(this.angle)*15, "#888", 3, "smoke");
+                }
+            }
+            
+            if(!hitWall) { this.x += this.vx; this.y += this.vy; }
+
+            this.x = Math.max(25, Math.min(canvas.width - 25, this.x));
+            this.y = Math.max(25, Math.min(canvas.height - 25, this.y));
+
+            this.inBush = false;
+            for(let b of currentBushes) {
+                if(this.x > b.x && this.x < b.x + b.w && this.y > b.y && this.y < b.y + b.h) this.inBush = true;
+            }
+
+            if(Math.abs(currentSpeed) > 0.5 && Math.random() < 0.4) {
+                tracks.push({x: this.x, y: this.y, angle: this.angle, life: 120, w: this.type==="AMX-13" ? 10 : 16});
+            }
+            
+            if(this.shootFlash > 0) this.shootFlash--;
+            if(this.recoil > 0) this.recoil *= 0.8;
+        }
+
+        draw() {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.rotate(this.angle);
+            
+            // Shadows
+            ctx.shadowColor = 'rgba(0,0,0,0.6)';
+            ctx.shadowBlur = 15;
+            ctx.shadowOffsetX = 5; ctx.shadowOffsetY = 5;
+
+            const rx = -this.recoil; 
+            if(this.inBush) ctx.globalAlpha = 0.5;
+
+            // --- TRACKS ---
+            ctx.fillStyle = "#151515";
+            let trackWidth = 44, trackLen = 40, trackOff = 12;
+            
+            if (this.type === "AMX-13") { trackWidth = 32; trackLen = 30; } // Small
+            if (this.type === "Leopard 2A7") { trackWidth = 50; trackLen = 50; } // Big
+            if (this.type === "T-100") { trackWidth = 55; trackLen = 55; } // Massive
+
+            // Left Track
+            ctx.fillRect(rx - trackLen/2, -trackWidth/2, trackLen, 8);
+            // Right Track
+            ctx.fillRect(rx - trackLen/2, trackWidth/2 - 8, trackLen, 8);
+            
+            // Tread Details
+            ctx.fillStyle = "#2a2a2a";
+            for(let i=0; i<5; i++) {
+                let segment = trackLen / 5;
+                ctx.fillRect(rx - trackLen/2 + (i*segment) + 1, -trackWidth/2, 2, 8);
+                ctx.fillRect(rx - trackLen/2 + (i*segment) + 1, trackWidth/2 - 8, 2, 8);
+            }
+
+            ctx.shadowBlur = 0; // Reset shadow for internal details
+            
+            // --- HULL & TURRET (UNIQUE SHAPES) ---
+            ctx.fillStyle = this.color;
+            ctx.strokeStyle = shadeColor(this.color, -40);
+            ctx.lineWidth = 2;
+
+            switch(this.type) {
+                case "Leopard 2A7":
+                    // Modern Angular Hull
+                    ctx.fillRect(rx - 25, -16, 50, 32);
+                    ctx.strokeRect(rx - 25, -16, 50, 32);
+                    // Rear Vents
+                    ctx.fillStyle = "#222";
+                    ctx.fillRect(rx - 23, -8, 6, 16);
+                    // Large Box Turret
+                    ctx.fillStyle = shadeColor(this.color, 10);
+                    ctx.translate(rx, 0); 
+                    ctx.fillRect(-12, -12, 30, 24);
+                    ctx.strokeRect(-12, -12, 30, 24);
+                    // Long Barrel w/ Bore Evacuator
+                    ctx.fillStyle = "#222";
+                    ctx.fillRect(15, -3, 35, 6); // Barrel
+                    ctx.fillRect(30, -4, 6, 8); // Evacuator
+                    break;
+
+                case "AMX-13":
+                    // Small Narrow Hull
+                    ctx.fillRect(rx - 15, -10, 30, 20);
+                    ctx.strokeRect(rx - 15, -10, 30, 20);
+                    // Turret (Oscillating, set back)
+                    ctx.fillStyle = shadeColor(this.color, 10);
+                    ctx.translate(rx - 5, 0);
+                    ctx.fillRect(-8, -8, 16, 16);
+                    ctx.strokeRect(-8, -8, 16, 16);
+                    // Long Thin Barrel
+                    ctx.fillStyle = "#222";
+                    ctx.fillRect(8, -1.5, 30, 3);
+                    break;
+
+                case "Stermtiger":
+                    // Boxy Casemate Hull
+                    ctx.fillRect(rx - 20, -18, 40, 36);
+                    ctx.strokeRect(rx - 20, -18, 40, 36);
+                    // Superstructure
+                    ctx.fillStyle = shadeColor(this.color, -10);
+                    ctx.translate(rx, 0);
+                    ctx.fillRect(-10, -14, 30, 28);
+                    // Massive Rocket Mortar
+                    ctx.fillStyle = "#111";
+                    ctx.beginPath(); ctx.arc(20, 0, 7, 0, Math.PI*2); ctx.fill();
+                    ctx.strokeStyle = "#444"; ctx.stroke();
+                    break;
+
+                case "T-100":
+                    // Long Heavy Hull
+                    ctx.fillRect(rx - 28, -20, 56, 40);
+                    ctx.strokeRect(rx - 28, -20, 56, 40);
+                    // Wide Flat Turret
+                    ctx.fillStyle = shadeColor(this.color, 10);
+                    ctx.translate(rx, 0);
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 15, 22, 0, 0, Math.PI*2);
+                    ctx.fill(); ctx.stroke();
+                    // Twin Barrels
+                    ctx.fillStyle = "#222";
+                    ctx.fillRect(10, -8, 25, 4);
+                    ctx.fillRect(10, 4, 25, 4);
+                    break;
+
+                case "Strv 103":
+                    // Wedge Shape (Triangle)
+                    ctx.beginPath();
+                    ctx.moveTo(rx + 25, 0); // Nose
+                    ctx.lineTo(rx - 20, -18); // Back Left
+                    ctx.lineTo(rx - 20, 18); // Back Right
+                    ctx.closePath();
+                    ctx.fill(); ctx.stroke();
+                    // Ribbing on front
+                    ctx.strokeStyle = "rgba(0,0,0,0.3)";
+                    ctx.beginPath(); ctx.moveTo(rx, -10); ctx.lineTo(rx+25, 0); ctx.lineTo(rx, 10); ctx.stroke();
+                    // Fixed Gun
+                    ctx.fillStyle = "#222";
+                    ctx.translate(rx, 0);
+                    ctx.fillRect(25, -2, 20, 4);
+                    break;
+
+                case "Archer":
+                    // Open Top Hull
+                    ctx.fillRect(rx - 20, -14, 40, 28);
+                    ctx.strokeRect(rx - 20, -14, 40, 28);
+                    // Fighting Compartment (Open top dark)
+                    ctx.fillStyle = "#1a1a1a";
+                    ctx.fillRect(rx - 15, -10, 30, 20);
+                    // Gun Breech
+                    ctx.fillStyle = "#555";
+                    ctx.fillRect(rx - 10, -4, 10, 8);
+                    // Long Rear-Facing Gun (Visually front for gameplay)
+                    ctx.fillStyle = "#222";
+                    ctx.translate(rx, 0);
+                    ctx.fillRect(5, -2, 38, 5);
+                    // Muzzle Brake
+                    ctx.fillRect(40, -4, 4, 9);
+                    break;
+
+                default: // T-34 (Classic)
+                    // Tapered Hull
+                    ctx.beginPath();
+                    ctx.moveTo(rx + 22, -12); ctx.lineTo(rx + 22, 12); // Front
+                    ctx.lineTo(rx - 22, 14); ctx.lineTo(rx - 22, -14); // Back
+                    ctx.closePath();
+                    ctx.fill(); ctx.stroke();
+                    // Rounded Turret
+                    ctx.fillStyle = shadeColor(this.color, 10);
+                    ctx.translate(rx, 0);
+                    ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                    // Commander Hatch
+                    ctx.fillStyle = shadeColor(this.color, 30);
+                    ctx.beginPath(); ctx.arc(-4, -4, 4, 0, Math.PI*2); ctx.fill();
+                    // Barrel
+                    ctx.fillStyle = "#222";
+                    ctx.fillRect(10, -3, 22, 6);
+            }
+
+            // Reload Indicator (Universal)
+            const now = Date.now();
+            const cooldownPct = Math.min(1, (now - this.lastShotTime) / this.cooldown);
+            if(cooldownPct < 1) {
+                ctx.fillStyle = "rgba(255, 0, 0, 0.7)";
+                ctx.fillRect(-10, -25, 20, 3);
+                ctx.fillStyle = "#00ff00";
+                ctx.fillRect(-10, -25, 20 * cooldownPct, 3);
+            }
+
+            // Muzzle Flash
+            if(this.shootFlash > 0) {
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.fillStyle = `rgba(255, 200, 50, ${this.shootFlash/5})`;
+                ctx.beginPath();
+                ctx.moveTo(20, 0);
+                ctx.lineTo(60, -15);
+                ctx.lineTo(60, 15);
+                ctx.fill();
+                ctx.globalCompositeOperation = 'source-over';
+            }
+
+            ctx.restore();
+        }
+
+        shoot() {
+            const now = Date.now();
+            if (now - this.lastShotTime > this.cooldown) {
+                this.lastShotTime = now;
+                this.shootFlash = 5;
+                this.recoil = 6;
+                
+                this.vx -= Math.cos(this.angle) * (this.type==="Leopard 2A7" ? 0.5 : 1.5);
+                this.vy -= Math.sin(this.angle) * (this.type==="Leopard 2A7" ? 0.5 : 1.5);
+
+                const bx = this.x + Math.cos(this.angle) * 35;
+                const by = this.y + Math.sin(this.angle) * 35;
+                
+                addShake(this.type === "Stermtiger" ? 8 : 4);
+
+                if (this.type === "Archer") {
+                    bullets.push(new Bullet(bx, by, this.angle, this, this.bulletSpd, 60, -2));
+                } else if (this.type === "T-100") {
+                    for (let i = -1; i <= 1; i++) {
+                        bullets.push(new Bullet(bx, by, this.angle + (i * 0.15), this, this.bulletSpd, 15, 0)); 
+                    }
+                } else if (this.type === "Stermtiger") {
+                    bullets.push(new Bullet(bx, by, this.angle, this, this.bulletSpd, 45, -1));
+                } else if (this.type === "Strv 103") {
+                    bullets.push(new Bullet(bx, by, this.angle + (Math.random()*0.08-0.04), this, this.bulletSpd, 8, 3));
+                } else {
+                    let dmg = this.type === "Leopard 2A7" ? 35 : 23;
+                    bullets.push(new Bullet(bx, by, this.angle, this, this.bulletSpd, dmg, 1));
+                }
+            }
+        }
+        
+        takeDamage(amt) {
+            this.health -= amt;
+            createExplosion(this.x, this.y, "#ffaa00", 8, "spark");
+            updateHealthUI();
+            addShake(5);
+            if (this.health <= 0) {
+                createExplosion(this.x, this.y, "#ff4400", 50, "fire");
+                createExplosion(this.x, this.y, "#222", 30, "smoke");
+                endGame(this === tank1 ? "PLAYER 2" : "PLAYER 1");
+            }
+        }
+    }
+
+    class Bullet {
+        constructor(x, y, angle, owner, speed, damage, maxBounces) {
+            this.x = x; this.y = y; this.owner = owner;
+            this.dx = Math.cos(angle) * speed;
+            this.dy = Math.sin(angle) * speed;
+            this.damage = damage;
+            this.maxBounces = maxBounces;
+            this.bounces = 0; this.active = true;
+            this.timer = 0;
+            this.history = [];
+        }
+        update() {
+            this.history.push({x: this.x, y: this.y});
+            if(this.history.length > 5) this.history.shift();
+
+            let nx = this.x + this.dx, ny = this.y + this.dy;
+
+            if(this.maxBounces === -2) {
+                this.timer++;
+                this.x += this.dx; this.y += this.dy;
+                this.heightScale = 1 + Math.sin((this.timer/50) * Math.PI) * 1.5;
+                if(this.timer > 50) {
+                    createExplosion(this.x, this.y, "#ff4400", 20, "fire");
+                    createExplosion(this.x, this.y, "#555", 15, "smoke");
+                    addShake(10);
+                    this.active = false;
+                    let target = (this.owner === tank1) ? tank2 : tank1;
+                    if(Math.hypot(this.x - target.x, this.y - target.y) < 60) target.takeDamage(this.damage);
+                }
+                return;
+            }
+
+            let hitX = (nx < 5 || nx > canvas.width - 5), hitY = (ny < 5 || ny > canvas.height - 5);
+            for (let w of currentWalls) {
+                if (nx > w.x && nx < w.x + w.w && ny > w.y && ny < w.y + w.h) {
+                    if (this.x <= w.x || this.x >= w.x + w.w) hitX = true; else hitY = true;
+                }
+            }
+            if (hitX || hitY) {
+                createExplosion(this.x, this.y, "#fff", 6, "spark");
+                createExplosion(this.x, this.y, "#ffff00", 2, "fire");
+                
+                if (this.bounces < this.maxBounces) {
+                    if(hitX) this.dx *= -1; if(hitY) this.dy *= -1; this.bounces++;
+                    addShake(2);
+                } else {
+                    this.active = false;
+                    createExplosion(this.x, this.y, "#888", 5, "smoke");
+                }
+            }
+            this.x += this.dx; this.y += this.dy;
+            
+            let target = (this.owner === tank1) ? tank2 : tank1;
+            if (Math.hypot(this.x - target.x, this.y - target.y) < 26) {
+                target.takeDamage(this.damage); 
+                this.active = false;
+                createExplosion(this.x, this.y, "#ff0000", 10, "spark");
+            }
+        }
+        draw() { 
+            ctx.beginPath();
+            if(this.history.length > 0) ctx.moveTo(this.history[0].x, this.history[0].y);
+            for(let p of this.history) ctx.lineTo(p.x, p.y);
+            ctx.strokeStyle = `rgba(255, 255, 255, 0.3)`;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            if(this.maxBounces === -2) {
+                ctx.fillStyle = "#ff4400";
+                ctx.shadowBlur = 10; ctx.shadowColor = "#ff0000";
+                let size = 6 * (this.heightScale || 1);
+                ctx.beginPath(); ctx.arc(this.x, this.y, size, 0, Math.PI*2); ctx.fill();
+                ctx.shadowBlur = 0;
+            } else {
+                ctx.fillStyle = this.maxBounces === -1 ? "#00ffff" : "#ffffaa"; 
+                ctx.shadowBlur = 8; ctx.shadowColor = this.maxBounces === -1 ? "#00ffff" : "#ffaa00";
+                
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(Math.atan2(this.dy, this.dx));
+                ctx.fillRect(-6, -2, 12, 4); 
+                ctx.restore();
+                
+                ctx.shadowBlur = 0;
+            }
+        }
+    }
+
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if (gameRunning && !isGameOver) {
+            if (e.code === 'Space') tank1.shoot();
+            if (e.code === 'Numpad0' || e.code === 'Digit0') tank2.shoot();
+        } else if (isGameOver && e.code === 'KeyR') resetGame();
+    });
+    window.addEventListener('keyup', (e) => keys[e.code] = false);
+
+    function createParticle(x, y, speed, angle, color, type) {
+        particles.push({ 
+            x, y, 
+            dx: Math.cos(angle) * speed, 
+            dy: Math.sin(angle) * speed, 
+            life: type === "smoke" ? 60 + Math.random()*40 : 20 + Math.random()*10,
+            maxLife: type === "smoke" ? 80 : 25,
+            color, type,
+            size: type === "smoke" ? 4 : 2
+        });
+    }
+
+    function createExplosion(x, y, color, count, type) {
+        if(count > 10) particles.push({x, y, life: 20, maxLife: 20, type: "shockwave", size: 1});
+        for(let i=0; i<count; i++) {
+            let angle = Math.random() * Math.PI * 2;
+            let speed = Math.random() * (type==="spark"?6:2);
+            createParticle(x, y, speed, angle, color, type);
+        }
+    }
+
+    function addShake(amt) {
+        shakeAmount = Math.min(shakeAmount + amt, 20);
+    }
+
+    function updateHealthUI() {
+        document.getElementById('p1-fill').style.width = Math.max(0, (tank1.health / tank1.maxHealth * 100)) + '%';
+        document.getElementById('p2-fill').style.width = Math.max(0, (tank2.health / tank2.maxHealth * 100)) + '%';
+        let hp1 = tank1.health / tank1.maxHealth;
+        document.getElementById('p1-fill').style.backgroundColor = hp1 < 0.3 ? '#ff0000' : tank1.color;
+    }
+
+    function startRoundTimer() {
+        clearInterval(timerInterval);
+        timeLeft = ROUND_DURATION;
+        document.getElementById('timer-display').className = "";
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            const timerEl = document.getElementById('timer-display');
+            timerEl.innerText = timeLeft;
+            if(timeLeft <= 10) timerEl.classList.add('timer-warning');
+            if (timeLeft <= 0) endGame("DRAW");
+        }, 1000);
+    }
+
+    function startGame() {
+        document.getElementById('startMenu').style.display = 'none';
+        document.getElementById('ui').style.display = 'flex';
+        canvas.style.display = 'block';
+        currentWalls = MAPS[selectedMapIndex].walls;
+        currentBushes = MAPS[selectedMapIndex].bushes || [];
+        
+        const type1 = document.getElementById('p1-type').value;
+        const type2 = document.getElementById('p2-type').value;
+        document.getElementById('p1-label').innerText = "P1: " + type1;
+        document.getElementById('p2-label').innerText = "P2: " + type2;
+        
+        let t1x = 80, t1y = 300, t2x = 720, t2y = 300;
+        tank1 = new Tank(t1x, t1y, p1Color, {up:"KeyW", down:"KeyS", left:"KeyA", right:"KeyD", ability:"ShiftLeft"}, type1);
+        tank2 = new Tank(t2x, t2y, p2Color, {up:"ArrowUp", down:"ArrowDown", left:"ArrowLeft", right:"ArrowRight", ability:"NumpadDecimal"}, type2);
+        
+        document.getElementById('p1-fill').style.backgroundColor = p1Color;
+        document.getElementById('p2-fill').style.backgroundColor = p2Color;
+
+        gameRunning = true; startRoundTimer(); loop();
+    }
+
+    function endGame(winner) {
+        if (isGameOver) return;
+        isGameOver = true; clearInterval(timerInterval);
+        if (winner === "PLAYER 1") scores.p1++; else if (winner === "PLAYER 2") scores.p2++;
+        document.getElementById('p1-score').innerText = scores.p1;
+        document.getElementById('p2-score').innerText = scores.p2;
+        document.getElementById('winnerText').innerText = winner === "DRAW" ? "DRAW" : winner + " VICTORIOUS";
+        document.getElementById('gameOverScreen').style.display = "block";
+    }
+
+    function resetGame() {
+        isGameOver = false; bullets = []; particles = []; tracks = [];
+        tank1.reset(); tank2.reset(); updateHealthUI();
+        document.getElementById('gameOverScreen').style.display = "none";
+        startRoundTimer();
+    }
+
+    function shadeColor(color, percent) {
+        var R = parseInt(color.substring(1,3),16);
+        var G = parseInt(color.substring(3,5),16);
+        var B = parseInt(color.substring(5,7),16);
+        R = parseInt(R * (100 + percent) / 100);
+        G = parseInt(G * (100 + percent) / 100);
+        B = parseInt(B * (100 + percent) / 100);
+        R = (R<255)?R:255; G = (G<255)?G:255; B = (B<255)?B:255;  
+        var RR = ((R.toString(16).length==1)?"0"+R.toString(16):R.toString(16));
+        var GG = ((G.toString(16).length==1)?"0"+G.toString(16):G.toString(16));
+        var BB = ((B.toString(16).length==1)?"0"+B.toString(16):B.toString(16));
+        return "#"+RR+GG+BB;
+    }
+
+    function drawEnvironment() {
+        ctx.strokeStyle = "#1a1a1a"; ctx.lineWidth = 1; ctx.beginPath();
+        for(let i=0; i<canvas.width; i+=50) { ctx.moveTo(i,0); ctx.lineTo(i,canvas.height); }
+        for(let i=0; i<canvas.height; i+=50) { ctx.moveTo(0,i); ctx.lineTo(canvas.width,i); }
+        ctx.stroke();
+
+        tracks.forEach((t, i) => {
+            t.life--; ctx.save(); ctx.translate(t.x, t.y); ctx.rotate(t.angle);
+            ctx.fillStyle = `rgba(30,30,30, ${t.life/100})`;
+            ctx.fillRect(-10, -t.w/2, 20, 6); ctx.fillRect(-10, t.w/2 - 6, 20, 6);
+            ctx.restore();
+            if(t.life <= 0) tracks.splice(i, 1);
+        });
+
+        ctx.shadowColor = '#000'; ctx.shadowBlur = 20;
+        currentWalls.forEach(w => {
+            ctx.fillStyle = "#222"; 
+            ctx.fillRect(w.x, w.y, w.w, w.h);
+            ctx.fillStyle = "#333";
+            ctx.fillRect(w.x, w.y, w.w, 10);
+            ctx.strokeStyle = "#444"; 
+            ctx.lineWidth = 2;
+            ctx.strokeRect(w.x, w.y, w.w, w.h);
+        });
+        ctx.shadowBlur = 0;
+    }
+
+    function loop() {
+        if (!gameRunning) return;
+        
+        let sx = 0, sy = 0;
+        if(shakeAmount > 0) {
+            sx = (Math.random() - 0.5) * shakeAmount;
+            sy = (Math.random() - 0.5) * shakeAmount;
+            shakeAmount *= 0.9;
+            if(shakeAmount < 0.5) shakeAmount = 0;
+        }
+
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.clearRect(-sx, -sy, canvas.width, canvas.height);
+
+        if (!isGameOver) {
+            drawEnvironment();
+            tank1.update(); tank1.draw();
+            tank2.update(); tank2.draw();
+            
+            currentBushes.forEach(b => {
+                ctx.fillStyle = "rgba(0, 50, 0, 0.8)";
+                ctx.fillRect(b.x, b.y, b.w, b.h);
+                ctx.strokeStyle = "rgba(0, 80, 0, 0.5)";
+                ctx.beginPath();
+                ctx.moveTo(b.x + 10, b.y + b.h); ctx.lineTo(b.x + b.w/2, b.y + 10);
+                ctx.stroke();
+            });
+            
+            particles.forEach((p, i) => {
+                p.x += p.dx; p.y += p.dy; p.life--;
+                if(p.type === "shockwave") {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size * (20 - p.life) * 2, 0, Math.PI*2);
+                    ctx.strokeStyle = `rgba(255, 255, 255, ${p.life/20})`;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                } else {
+                    if(p.type === "spark") { p.dx *= 0.9; p.dy *= 0.9; }
+                    if(p.type === "smoke") { p.size += 0.2; p.dx *= 0.95; p.dy *= 0.95; }
+                    ctx.globalAlpha = p.life / p.maxLife;
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.globalAlpha = 1;
+                }
+                if(p.life <= 0) particles.splice(i, 1);
+            });
+            
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                bullets[i].update();
+                if (!bullets[i].active) bullets.splice(i, 1); else bullets[i].draw();
+            }
+        }
+        
+        let gradient = ctx.createRadialGradient(canvas.width/2, canvas.height/2, 300, canvas.width/2, canvas.height/2, 500);
+        gradient.addColorStop(0, "rgba(0,0,0,0)");
+        gradient.addColorStop(1, "rgba(0,0,0,0.6)");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.restore();
+        requestAnimationFrame(loop);
+    }
+
+    function initMenu() {
+        const createGrid = (id, player) => {
+            const container = document.getElementById(id);
+            PALETTE.forEach(color => {
+                const btn = document.createElement('div');
+                btn.className = 'color-btn';
+                btn.style.backgroundColor = color;
+                if(color === (player==='p1'?p1Color:p2Color)) btn.classList.add('selected');
+                btn.onclick = () => {
+                    if(player==='p1') p1Color = color; else p2Color = color;
+                    Array.from(container.children).forEach(c => c.classList.remove('selected'));
+                    btn.classList.add('selected');
+                };
+                container.appendChild(btn);
+            });
+        };
+        createGrid('p1-grid', 'p1'); createGrid('p2-grid', 'p2');
+        MAPS.forEach((map, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'map-btn'; if(i===0) btn.classList.add('active-map');
+            btn.innerText = map.name;
+            btn.onclick = () => {
+                selectedMapIndex = i;
+                Array.from(document.getElementById('map-select').children).forEach(c => c.classList.remove('active-map'));
+                btn.classList.add('active-map');
+            };
+            document.getElementById('map-select').appendChild(btn);
+        });
+    }
+    initMenu();
+</script>
+</body>
+</html>
